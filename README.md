@@ -35,7 +35,7 @@ Legt `out/mt940-viewer-<version>.zip` und die Testberichte in `out/reports/` ab.
 
 ## Release
 
-Ein Tag `vX.Y.Z` startet den Workflow *Release*: Er baut das Plugin in Docker mit dieser Version und veröffentlicht es als GitHub-Release mit dem ZIP.
+Ein Tag `vX.Y.Z` oder ein manueller Start (*Actions › Release › Run workflow*, Version eingeben) startet den Workflow *Release*: Er baut das Plugin in Docker mit dieser Version und veröffentlicht es als GitHub-Release mit dem ZIP.
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0

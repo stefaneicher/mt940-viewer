@@ -1,10 +1,17 @@
 name: Release
 
-# Push a tag like v0.2.0 to publish a GitHub release with the plugin ZIP:
-#   git tag v0.2.0 && git push origin v0.2.0
+# Two ways to publish a GitHub release with the plugin ZIP:
+#   - push a tag:        git tag v0.2.0 && git push origin v0.2.0
+#   - run it by hand:    Actions › Release › Run workflow, version "0.2.0"
+#                        (creates the tag v0.2.0 on the selected commit)
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without "v", e.g. 0.2.0'
+        required: true
 
 permissions:
   contents: write
@@ -16,9 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Version from tag
+      - name: Version
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then v="${INPUT_VERSION#v}"; else v="${GITHUB_REF_NAME#v}"; fi
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Version '$v' is not X.Y.Z"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -38,8 +51,11 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "out/mt940-viewer-${{ steps.version.outputs.version }}.zip" \
-            --title "MT940 Viewer ${{ steps.version.outputs.version }}" \
+          gh release create "$TAG" "out/mt940-viewer-$VERSION.zip" \
+            --target "$GITHUB_SHA" \
+            --title "MT940 Viewer $VERSION" \
             --generate-notes \
             --notes "Installation: ZIP herunterladen, dann in der IDE *Settings › Plugins › ⚙ › Install Plugin from Disk…* wählen. Benötigt IntelliJ-Plattform 2025.2 oder neuer."
