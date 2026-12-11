@@ -1,0 +1,20 @@
+<list>
+  <option name="MT940_CREDIT">
+    <value>
+      <option name="FOREGROUND" value="067D17"/>
+      <option name="FONT_TYPE" value="1"/>
+    </value>
+  </option>
+  <option name="MT940_DEBIT">
+    <value>
+      <option name="FOREGROUND" value="C7222D"/>
+      <option name="FONT_TYPE" value="1"/>
+    </value>
+  </option>
+  <option name="MT940_AMOUNT">
+    <value>
+      <option name="FOREGROUND" value="1750EB"/>
+      <option name="FONT_TYPE" value="1"/>
+    </value>
+  </option>
+</list>

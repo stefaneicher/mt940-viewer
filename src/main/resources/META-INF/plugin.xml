@@ -1,0 +1,42 @@
+<idea-plugin>
+    <id>dev.mt940viewer</id>
+    <name>MT940 Viewer</name>
+    <vendor>MT940 Viewer</vendor>
+    <description><![CDATA[
+    <p>Makes SWIFT MT940 bank statements readable in the IDE.</p>
+    <ul>
+      <li>File type for <code>.sta</code>, <code>.mt940</code> and <code>.940</code> files with syntax highlighting of tags, dates, debit/credit marks, amounts, transaction codes and references</li>
+      <li>Split editor: raw text next to a statement view with summary, filterable transaction table, details and a balance chart</li>
+      <li>Selection is synchronised both ways between text and table</li>
+      <li>Balance check (opening balance + transactions = closing balance) with a quick fix</li>
+      <li>Quick documentation that decodes <code>:61:</code>, balances and structured <code>:86:</code> subfields</li>
+      <li>End-of-line inlay hints, structure view and CSV export</li>
+    </ul>
+    <p>Macht SWIFT-MT940-Kontoauszüge in der IDE lesbar: Syntax-Highlighting, Buchungstabelle, Saldoprüfung, Diagramm und CSV-Export.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <resource-bundle>messages.Mt940Bundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="MT940" implementationClass="dev.mt940viewer.lang.Mt940FileType" fieldName="INSTANCE"
+                  language="MT940" extensions="sta;mt940;940"/>
+        <lang.parserDefinition language="MT940" implementationClass="dev.mt940viewer.lang.Mt940ParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="MT940" implementationClass="dev.mt940viewer.lang.Mt940SyntaxHighlighterFactory"/>
+        <colorSettingsPage implementation="dev.mt940viewer.lang.Mt940ColorSettingsPage"/>
+        <additionalTextAttributes scheme="Default" file="colorSchemes/Mt940Default.xml"/>
+        <additionalTextAttributes scheme="Darcula" file="colorSchemes/Mt940Darcula.xml"/>
+        <annotator language="MT940" implementationClass="dev.mt940viewer.ide.Mt940Annotator"/>
+        <lang.documentationProvider language="MT940" implementationClass="dev.mt940viewer.ide.Mt940DocumentationProvider"/>
+        <lang.psiStructureViewFactory language="MT940" implementationClass="dev.mt940viewer.ide.Mt940StructureViewFactory"/>
+        <codeInsight.declarativeInlayProvider language="MT940"
+                                              implementationClass="dev.mt940viewer.ide.Mt940InlayHintsProvider"
+                                              isEnabledByDefault="true"
+                                              group="VALUES_GROUP"
+                                              providerId="mt940.transactions"
+                                              bundle="messages.Mt940Bundle"
+                                              nameKey="inlay.transactions.name"
+                                              descriptionKey="inlay.transactions.description"/>
+        <fileEditorProvider implementation="dev.mt940viewer.editor.Mt940FileEditorProvider"/>
+    </extensions>
+</idea-plugin>
