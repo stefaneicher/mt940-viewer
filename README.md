@@ -2,6 +2,14 @@
 
 Macht SWIFT-MT940-Kontoauszüge (`.sta`, `.mt940`, `.940`) in IntelliJ IDEA und allen anderen JetBrains-IDEs lesbar.
 
+![Geteilter Editor: Rohtext mit Highlighting und Inlay-Hints links, Buchungstabelle mit Details rechts](docs/screenshots/table.png)
+
+*Links der Rohtext mit Syntax-Highlighting und decodierten Werten am Zeilenende, rechts Kennzahlen, Buchungstabelle mit laufendem Saldo und Details. Die gewählte Buchung ist im Text markiert.*
+
+| Diagramm | Quick-Dokumentation (Ctrl+Q) | Saldoprüfung mit Quick-Fix |
+|---|---|---|
+| ![Saldoverlauf und Umsätze pro Tag](docs/screenshots/chart.png) | ![Zerlegte :61:-Zeile](docs/screenshots/doc.png) | ![Fehler im Schlusssaldo mit Korrekturvorschlag](docs/screenshots/error.png) |
+
 ## Funktionen
 
 | Bereich | Was es macht |
