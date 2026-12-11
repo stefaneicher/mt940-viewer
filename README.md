@@ -25,6 +25,18 @@ Unterstützt werden Dateien mit und ohne SWIFT-Umschlag (`{1:…}{2:…}{4:` …
 
 Benötigt IntelliJ-Plattform 2025.2 oder neuer.
 
+## Mit Docker bauen
+
+```bash
+docker build --target dist --output out .
+```
+
+Legt `out/mt940-viewer-<version>.zip` und die Testberichte in `out/reports/` ab. Der GitHub-Actions-Workflow baut genau so, das ZIP gibt es dort als Artefakt *mt940-viewer-plugin*.
+
+## Dev Container
+
+`.devcontainer/` enthält ein Setup für JetBrains Gateway, VS Code und GitHub Codespaces (JDK 21, Gradle-Cache als Volume). Details in [`.devcontainer/README.md`](.devcontainer/README.md).
+
 ## Entwickeln
 
 ```bash
