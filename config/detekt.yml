@@ -1,0 +1,29 @@
+# Additions to detekt's default configuration (buildUponDefaultConfig = true).
+complexity:
+  LongMethod:
+    threshold: 80
+  CyclomaticComplexMethod:
+    threshold: 20
+  TooManyFunctions:
+    thresholdInClasses: 25
+    thresholdInFiles: 25
+  LargeClass:
+    threshold: 700
+  NestedBlockDepth:
+    threshold: 5
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreRanges: true
+    # Fixed-width SWIFT fields (JJMMTT, MMTT, …) are parsed by position; named constants would not help.
+    excludes: ['**/test/**', '**/model/**', '**/lang/Mt940Lexer.kt', '**/ide/Mt940DocumentationProvider.kt', '**/editor/**']
+  MaxLineLength:
+    maxLineLength: 160
+  ReturnCount:
+    max: 4
+  WildcardImport:
+    excludeImports: ['com.intellij.lang.documentation.DocumentationMarkup.*']
+naming:
+  ClassNaming:
+    excludes: ['**/lang/Mt940Psi.kt']

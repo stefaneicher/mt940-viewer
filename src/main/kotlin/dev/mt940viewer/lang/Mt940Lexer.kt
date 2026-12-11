@@ -122,9 +122,10 @@ class Mt940Lexer : LexerBase() {
     /** Emits one token per non-empty regex group, filling gaps with VALUE. */
     private fun groups(m: MatchResult, value: String, offset: Int, types: List<IElementType>) {
         var cursor = 0
-        for ((i, type) in types.withIndex()) {
-            val g = m.groups[i + 1] ?: continue
-            if (g.value.isEmpty()) continue
+        val present = types.withIndex().mapNotNull { (i, type) ->
+            m.groups[i + 1]?.takeIf { it.value.isNotEmpty() }?.let { it to type }
+        }
+        for ((g, type) in present) {
             if (g.range.first > cursor) add(offset + cursor, offset + g.range.first, Mt940Tokens.VALUE, STATE_MID)
             add(offset + g.range.first, offset + g.range.last + 1, type, STATE_MID)
             cursor = g.range.last + 1

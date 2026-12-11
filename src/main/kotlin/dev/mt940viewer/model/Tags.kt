@@ -12,7 +12,11 @@ object Tags {
         "28C" to Info("Auszugs-/Blattnummer", "5n[/5n]", "Laufende Auszugsnummer und Blattnummer."),
         "60F" to Info("Anfangssaldo", "1!a6!n3!a15d", "Gebuchter Saldo zu Beginn des Auszugs: D/C, Datum JJMMTT, Währung, Betrag."),
         "60M" to Info("Zwischensaldo (Anfang)", "1!a6!n3!a15d", "Anfangssaldo eines Folgeblatts."),
-        "61" to Info("Umsatzzeile", "6!n[4!n]2a[1!a]15d1!a3!c16x[//16x]", "Eine Buchung: Valuta, Buchungsdatum, Soll/Haben, Betrag, Buchungsschlüssel, Referenzen."),
+        "61" to Info(
+            "Umsatzzeile",
+            "6!n[4!n]2a[1!a]15d1!a3!c16x[//16x]",
+            "Eine Buchung: Valuta, Buchungsdatum, Soll/Haben, Betrag, Buchungsschlüssel, Referenzen.",
+        ),
         "86" to Info("Mehrzweckfeld", "6*65x", "Informationen zur Buchung oder zum Auszug, z. B. Verwendungszweck und Gegenpartei."),
         "62F" to Info("Schlusssaldo", "1!a6!n3!a15d", "Gebuchter Saldo am Ende des Auszugs."),
         "62M" to Info("Zwischensaldo (Ende)", "1!a6!n3!a15d", "Schlusssaldo eines Blatts, das auf einem Folgeblatt weitergeht."),

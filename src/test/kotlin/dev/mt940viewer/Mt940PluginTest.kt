@@ -50,7 +50,8 @@ class Mt940PluginTest : BasePlatformTestCase() {
         myFixture.configureByText("c.sta", ":20:X\n:61:2611181118C12600,00NT<caret>RFINV-2026-124\n")
         val element = myFixture.file.findElementAt(myFixture.caretOffset)
         val provider = dev.mt940viewer.ide.Mt940DocumentationProvider()
-        val target = provider.getCustomDocumentationElement(myFixture.editor, myFixture.file, myFixture.file.findElementAt(myFixture.caretOffset), myFixture.caretOffset)
+        val offset = myFixture.caretOffset
+        val target = provider.getCustomDocumentationElement(myFixture.editor, myFixture.file, myFixture.file.findElementAt(offset), offset)
         val doc = provider.generateDoc(target, element)!!
         assertTrue(doc, doc.contains("Umsatzzeile"))
         assertTrue(doc, doc.contains("12&#39;600.00") || doc.contains("12'600.00"))

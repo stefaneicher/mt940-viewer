@@ -157,6 +157,21 @@ class Mt940StatementEditor(
             }
         }
 
+        setupTable()
+
+        val splitter = JBSplitter(true, 0.72f).apply {
+            firstComponent = JBScrollPane(table)
+            secondComponent = JBScrollPane(details)
+        }
+        val tabs = JBTabbedPane().apply {
+            addTab("Buchungen", splitter)
+            addTab("Diagramm", chart)
+        }
+        root.add(north, BorderLayout.NORTH)
+        root.add(tabs, BorderLayout.CENTER)
+    }
+
+    private fun setupTable() {
         table.rowSorter = sorter
         table.setShowGrid(false)
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
@@ -183,17 +198,6 @@ class Mt940StatementEditor(
             showDetails(row)
             if (!syncing) navigate(row.transaction)
         }
-
-        val splitter = JBSplitter(true, 0.72f).apply {
-            firstComponent = JBScrollPane(table)
-            secondComponent = JBScrollPane(details)
-        }
-        val tabs = JBTabbedPane().apply {
-            addTab("Buchungen", splitter)
-            addTab("Diagramm", chart)
-        }
-        root.add(north, BorderLayout.NORTH)
-        root.add(tabs, BorderLayout.CENTER)
     }
 
     private fun card(label: String, value: String, color: JBColor? = null): JComponent = JPanel(BorderLayout()).apply {
@@ -247,6 +251,19 @@ class Mt940StatementEditor(
         cards.add(card("Belastungen · $debits", Format.signed(s.totalDebits), DEBIT_COLOR))
         cards.add(card("Schlusssaldo · ${Format.shortDate(s.closing?.date)}", s.closing?.let { Format.amount(it.signed) } ?: "–"))
 
+        updateStatus(s)
+
+        var balance: BigDecimal? = s.opening?.signed
+        tableModel.setRows(s.transactions.map { t ->
+            balance = balance?.add(t.signed)
+            Row(t, balance)
+        })
+        chart.setStatement(s)
+        details.text = "<html><body><span style='color:gray'>Buchung auswählen, um Details zu sehen.</span></body></html>"
+        root.revalidate(); root.repaint()
+    }
+
+    private fun updateStatus(s: Statement) {
         val first = s.fields.firstOrNull()?.startOffset ?: 0
         val last = s.fields.lastOrNull()?.endOffset ?: 0
         val errors = model.problems.count { it.severity == Severity.ERROR && it.startOffset in first..last }
@@ -257,15 +274,6 @@ class Mt940StatementEditor(
             s.expectedClosing != null && s.closing != null -> { status.icon = AllIcons.General.InspectionsOK; status.text = "Saldo konsistent" }
             else -> { status.icon = null; status.text = "" }
         }
-
-        var balance: BigDecimal? = s.opening?.signed
-        tableModel.setRows(s.transactions.map { t ->
-            balance = balance?.add(t.signed)
-            Row(t, balance)
-        })
-        chart.setStatement(s)
-        details.text = "<html><body><span style='color:gray'>Buchung auswählen, um Details zu sehen.</span></body></html>"
-        root.revalidate(); root.repaint()
     }
 
     private fun applyFilter() {
@@ -369,11 +377,11 @@ class Mt940StatementEditor(
     override fun getComponent(): JComponent = root
     override fun getPreferredFocusedComponent(): JComponent = table
     override fun getName(): String = "Auszug"
-    override fun setState(state: FileEditorState) {}
+    override fun setState(state: FileEditorState) = Unit
     override fun isModified(): Boolean = false
     override fun isValid(): Boolean = file.isValid
-    override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
-    override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
+    override fun addPropertyChangeListener(listener: PropertyChangeListener) = Unit
+    override fun removePropertyChangeListener(listener: PropertyChangeListener) = Unit
     override fun getFile(): VirtualFile = file
     override fun dispose() = Disposer.dispose(disposable)
 

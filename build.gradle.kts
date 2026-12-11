@@ -1,9 +1,14 @@
+import io.gitlab.arturbosch.detekt.Detekt
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask.FailureLevel
 
 plugins {
     id("java")
     id("org.jetbrains.kotlin.jvm") version "2.2.20"
     id("org.jetbrains.intellij.platform") version "2.20.1"
+    id("io.gitlab.arturbosch.detekt") version "1.23.8"
+    id("org.jetbrains.kotlinx.kover") version "0.9.11"
+    id("org.cyclonedx.bom") version "3.6.1"
 }
 
 group = "dev.mt940viewer"
@@ -20,6 +25,7 @@ dependencies {
     intellijPlatform {
         intellijIdeaCommunity("2025.2.6.5")
         testFramework(TestFrameworkType.Platform)
+        pluginVerifier()
     }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.opentest4j:opentest4j:1.3.0")
@@ -38,4 +44,70 @@ intellijPlatform {
             untilBuild = provider { null }
         }
     }
+    // Checks binary compatibility against real IDE builds: the oldest supported and the newest release.
+    pluginVerification {
+        failureLevel = listOf(
+            FailureLevel.COMPATIBILITY_PROBLEMS,
+            FailureLevel.INVALID_PLUGIN,
+            FailureLevel.MISSING_DEPENDENCIES,
+            FailureLevel.SCHEDULED_FOR_REMOVAL_API_USAGES,
+            FailureLevel.INTERNAL_API_USAGES,
+            FailureLevel.NON_EXTENDABLE_API_USAGES,
+            FailureLevel.OVERRIDE_ONLY_API_USAGES,
+            FailureLevel.PLUGIN_STRUCTURE_WARNINGS,
+        )
+        ides {
+            create("IC", "2025.2.6.5")
+            create("IU", providers.gradleProperty("verifierLatestIde").getOrElse("2026.3.1"))
+        }
+    }
+}
+
+// Static analysis: detekt with the default rule set plus config/detekt.yml; SARIF for GitHub code scanning.
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(files("config/detekt.yml"))
+    parallel = true
+}
+
+tasks.withType<Detekt>().configureEach {
+    jvmTarget = "21"
+    reports {
+        html.required = true
+        sarif.required = true
+        xml.required = false
+        txt.required = false
+        md.required = false
+    }
+}
+
+// detekt 1.23 ships its own Kotlin compiler; keep its classpath on the version it was built with.
+configurations.matching { it.name == "detekt" }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") useVersion("2.0.21")
+    }
+}
+
+// Coverage: the parser and model are the core logic and must stay well tested.
+kover {
+    reports {
+        filters {
+            excludes {
+                // Swing UI is exercised manually and through the platform tests only.
+                packages("dev.mt940viewer.editor")
+            }
+        }
+        verify {
+            rule("Line coverage of the plugin logic") {
+                minBound(70)
+            }
+        }
+    }
+}
+
+// SBOM of what ships in the plugin ZIP (runtime classpath).
+tasks.cyclonedxDirectBom {
+    includeConfigs = listOf("runtimeClasspath")
+    jsonOutput = file("build/reports/sbom/mt940-viewer.cdx.json")
+    xmlOutput.unsetConvention()
 }

@@ -6,6 +6,7 @@ import com.intellij.openapi.util.IconLoader
 import javax.swing.Icon
 
 object Mt940Language : Language("MT940") {
+    @Suppress("UnusedPrivateMember") // keeps the singleton on deserialization
     private fun readResolve(): Any = Mt940Language
     override fun getDisplayName(): String = "MT940"
 }

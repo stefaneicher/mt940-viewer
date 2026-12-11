@@ -1,0 +1,6 @@
+# Changes to the build and release pipeline need the owner's review.
+*                    @stefaneicher
+/.github/            @stefaneicher
+/Dockerfile          @stefaneicher
+/build.gradle.kts    @stefaneicher
+/gradle/             @stefaneicher

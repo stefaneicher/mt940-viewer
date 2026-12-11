@@ -33,6 +33,27 @@ Unterstützt werden Dateien mit und ohne SWIFT-Umschlag (`{1:…}{2:…}{4:` …
 
 Benötigt IntelliJ-Plattform 2025.2 oder neuer.
 
+## Build-Pipeline und Sicherheit
+
+| Stufe | Werkzeug | Wann |
+|---|---|---|
+| Build und Tests | Docker (gepinntes JDK-Image, ohne root), Gradle | jeder Push / PR |
+| Testabdeckung | Kover, mindestens 70 % Zeilen der Plugin-Logik | jeder Push / PR |
+| Statische Analyse | detekt → GitHub Code Scanning | jeder Push / PR |
+| Kompatibilität | IntelliJ Plugin Verifier gegen 2025.2 und die neueste IDE | jeder Push / PR |
+| SAST | CodeQL (Kotlin und GitHub-Actions-Workflows) | jeder Push / PR, wöchentlich |
+| Abhängigkeiten | Dependency Review (blockiert PRs ab Schweregrad „moderate“), Dependency Graph → Dependabot-Alerts, Renovate | PR / main / wöchentlich |
+| Workflow-Sicherheit | zizmor, Actions auf Commit-SHAs gepinnt, minimale Token-Rechte | jeder Push / PR |
+| Projekt-Hygiene | OpenSSF Scorecard | main, wöchentlich |
+| Secrets | GitHub Secret Scanning mit Push-Schutz | immer |
+| Release | nur nach grünem CI-Gate, ohne Caches, mit SBOM, `SHA256SUMS` und SLSA-Provenance | Tag / manuell |
+
+Details und Meldeweg für Sicherheitslücken: [SECURITY.md](SECURITY.md).
+
+```bash
+./gradlew detekt test koverVerify verifyPlugin   # dieselben Prüfungen lokal
+```
+
 ## Mit Docker bauen
 
 ```bash
@@ -43,7 +64,7 @@ Legt `out/mt940-viewer-<version>.zip` und die Testberichte in `out/reports/` ab.
 
 ## Release
 
-Ein Tag `vX.Y.Z` oder ein manueller Start (*Actions › Release › Run workflow*, Version eingeben) startet den Workflow *Release*: Er baut das Plugin in Docker mit dieser Version und veröffentlicht es als GitHub-Release mit dem ZIP.
+Ein Tag `vX.Y.Z` oder ein manueller Start auf `main` (*Actions › Release › Run workflow*, Version eingeben) startet den Workflow *Release*: Er führt die komplette CI-Prüfung aus, baut das Plugin in Docker mit dieser Version und veröffentlicht ZIP, SBOM und Prüfsummen als GitHub-Release mit Herkunftsnachweis.
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0

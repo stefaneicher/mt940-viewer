@@ -1,0 +1,164 @@
+name: CI
+
+# Quality and security gate. Runs on every push to main and every pull request,
+# and is called by the release workflow before anything is published.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      plugin-version:
+        description: Version to build (release builds only)
+        type: string
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.plugin-version }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and test (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Release builds run without the shared layer cache, so a poisoned cache entry cannot end up in a release.
+      - name: Build in Docker
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: dist
+          outputs: type=local,dest=out
+          build-args: PLUGIN_VERSION=${{ inputs.plugin-version }}
+          cache-from: ${{ inputs.plugin-version == '' && 'type=gha' || '' }}
+          cache-to: ${{ inputs.plugin-version == '' && github.event_name != 'pull_request' && 'type=gha,mode=max' || '' }}
+          no-cache: ${{ inputs.plugin-version != '' }}
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mt940-viewer-plugin
+          path: |
+            out/*.zip
+            out/*.cdx.json
+          if-no-files-found: error
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: out/reports
+          if-no-files-found: ignore
+
+  quality:
+    name: Static analysis, coverage, plugin verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Also validates the Gradle wrapper checksum.
+      - uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        with:
+          cache-disabled: ${{ inputs.plugin-version != '' }}
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: detekt
+        run: ./gradlew --console=plain detekt
+
+      - name: Upload detekt findings to code scanning
+        if: always() && hashFiles('build/reports/detekt/detekt.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: build/reports/detekt/detekt.sarif
+          category: detekt
+
+      - name: Tests with coverage (minimum 70 % lines)
+        run: ./gradlew --console=plain test koverVerify koverXmlReport koverLog | tee kover.log
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo '### Coverage'
+            grep -h 'line coverage' kover.log || echo 'no coverage data'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Plugin Verifier (IntelliJ 2025.2 and latest)
+        run: ./gradlew --console=plain verifyPlugin
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-reports
+          path: |
+            build/reports/detekt
+            build/reports/kover
+            build/reports/pluginVerifier
+          if-no-files-found: ignore
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: on-failure
+
+  dependency-submission:
+    name: Submit dependency graph
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      # Feeds Gradle dependencies to GitHub's dependency graph → Dependabot alerts.
+      - uses: gradle/actions/dependency-submission@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+
+  workflow-audit:
+    name: Workflow security audit (zizmor)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2

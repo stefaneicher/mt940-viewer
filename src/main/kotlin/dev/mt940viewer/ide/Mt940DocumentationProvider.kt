@@ -9,6 +9,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import dev.mt940viewer.lang.Mt940FieldElement
 import dev.mt940viewer.lang.Mt940File
+import dev.mt940viewer.model.Field
 import dev.mt940viewer.model.Format
 import dev.mt940viewer.model.Info86
 import dev.mt940viewer.model.Mt940Parser
@@ -26,35 +27,14 @@ class Mt940DocumentationProvider : AbstractDocumentationProvider() {
         val field = fieldEl.field ?: return null
         val file = fieldEl.containingFile as? Mt940File ?: return null
         val info = Tags.info(field.tag)
-        val rows = mutableListOf<Triple<String, String, String>>()
-
-        when (field.tag) {
-            "61" -> file.model.transactions.firstOrNull { it.field61.startOffset == field.startOffset }?.let { t ->
-                val raw = field.value.substringBefore('\n')
-                rows += Triple("Valuta", raw.take(6), Format.date(t.valueDate))
-                t.entryDate?.let { rows += Triple("Buchungsdatum", raw.substring(6, 10), Format.date(it)) }
-                rows += Triple("Soll / Haben", t.mark.code, t.mark.label)
-                t.fundsCode?.let { rows += Triple("Kapitalcode", it.toString(), "3. Stelle des Währungscodes") }
-                rows += Triple("Betrag", Mt940Parser.toSwift(t.amount), Format.amount(t.amount))
-                rows += Triple("Buchungsschlüssel", t.typeCode, t.typeLabel)
-                rows += Triple("Kundenreferenz", t.customerReference, if (t.customerReference == "NONREF") "keine Referenz" else "")
-                t.bankReference?.let { rows += Triple("Bankreferenz", it, "") }
-                t.supplementaryDetails?.let { rows += Triple("Zusatzinformation", it, "") }
-            }
-            "60F", "60M", "62F", "62M", "64", "65" -> file.model.statements.flatMap {
-                listOfNotNull(it.opening, it.closing, it.closingAvailable) + it.forwardAvailable
-            }.firstOrNull { it.field.startOffset == field.startOffset }?.let { b ->
-                rows += Triple("Soll / Haben", b.mark.code, b.mark.label)
-                rows += Triple("Datum", Mt940Parser.YYMMDD.format(b.date), Format.date(b.date))
-                rows += Triple("Währung", b.currency, "")
-                rows += Triple("Betrag", Mt940Parser.toSwift(b.amount), Format.amount(b.signed) + " " + b.currency)
-            }
-            "86" -> Info86.parse(field.value).forEach { (k, v) ->
-                rows += Triple(Info86.label(k), if (k == "GVC") k else "?$k", v)
-            }
+        val rows = when (field.tag) {
+            "61" -> transactionRows(file, field)
+            "60F", "60M", "62F", "62M", "64", "65" -> balanceRows(file, field)
+            "86" -> Info86.parse(field.value).map { (k, v) -> Triple(Info86.label(k), if (k == "GVC") k else "?$k", v) }
             "25" -> Format.ibanValid(field.value)?.let {
-                rows += Triple("IBAN", field.value.trim(), if (it) "Prüfziffer gültig" else "Prüfziffer ungültig")
-            }
+                listOf(Triple("IBAN", field.value.trim(), if (it) "Prüfziffer gültig" else "Prüfziffer ungültig"))
+            } ?: emptyList()
+            else -> emptyList()
         }
 
         val sb = StringBuilder()
@@ -79,5 +59,33 @@ class Mt940DocumentationProvider : AbstractDocumentationProvider() {
                 .append(SECTION_END).append(SECTIONS_END)
         }
         return sb.toString()
+    }
+
+    private fun transactionRows(file: Mt940File, field: Field): List<Triple<String, String, String>> {
+        val t = file.model.transactions.firstOrNull { it.field61.startOffset == field.startOffset } ?: return emptyList()
+        val raw = field.value.substringBefore('\n')
+        val rows = mutableListOf<Triple<String, String, String>>()
+        rows += Triple("Valuta", raw.take(6), Format.date(t.valueDate))
+        t.entryDate?.let { rows += Triple("Buchungsdatum", raw.substring(6, 10), Format.date(it)) }
+        rows += Triple("Soll / Haben", t.mark.code, t.mark.label)
+        t.fundsCode?.let { rows += Triple("Kapitalcode", it.toString(), "3. Stelle des Währungscodes") }
+        rows += Triple("Betrag", Mt940Parser.toSwift(t.amount), Format.amount(t.amount))
+        rows += Triple("Buchungsschlüssel", t.typeCode, t.typeLabel)
+        rows += Triple("Kundenreferenz", t.customerReference, if (t.customerReference == "NONREF") "keine Referenz" else "")
+        t.bankReference?.let { rows += Triple("Bankreferenz", it, "") }
+        t.supplementaryDetails?.let { rows += Triple("Zusatzinformation", it, "") }
+        return rows
+    }
+
+    private fun balanceRows(file: Mt940File, field: Field): List<Triple<String, String, String>> {
+        val b = file.model.statements
+            .flatMap { listOfNotNull(it.opening, it.closing, it.closingAvailable) + it.forwardAvailable }
+            .firstOrNull { it.field.startOffset == field.startOffset } ?: return emptyList()
+        return listOf(
+            Triple("Soll / Haben", b.mark.code, b.mark.label),
+            Triple("Datum", Mt940Parser.YYMMDD.format(b.date), Format.date(b.date)),
+            Triple("Währung", b.currency, ""),
+            Triple("Betrag", Mt940Parser.toSwift(b.amount), Format.amount(b.signed) + " " + b.currency),
+        )
     }
 }

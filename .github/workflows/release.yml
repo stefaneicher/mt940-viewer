@@ -2,8 +2,9 @@ name: Release
 
 # Two ways to publish a GitHub release with the plugin ZIP:
 #   - push a tag:        git tag v0.2.0 && git push origin v0.2.0
-#   - run it by hand:    Actions › Release › Run workflow, version "0.2.0"
-#                        (creates the tag v0.2.0 on the selected commit)
+#   - run it by hand:    Actions › Release › Run workflow on main, version "0.2.0"
+#                        (creates the tag v0.2.0 on that commit)
+# Nothing is published unless the full CI gate passes for that exact commit.
 on:
   push:
     tags: ['v*.*.*']
@@ -13,49 +14,95 @@ on:
         description: 'Version without "v", e.g. 0.2.0'
         required: true
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and publish release
+  version:
+    name: Resolve version
     runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Version
-        id: version
+      - id: v
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then v="${INPUT_VERSION#v}"; else v="${GITHUB_REF_NAME#v}"; fi
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$REF" != "refs/heads/main" ]; then echo "::error::Releases are only made from main"; exit 1; fi
+            v="${INPUT_VERSION#v}"
+          else
+            v="${REF_NAME#v}"
+          fi
           if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Version '$v' is not X.Y.Z"; exit 1; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v4
+  checks:
+    name: CI gate
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      plugin-version: ${{ needs.version.outputs.version }}
+    permissions:
+      contents: write
+      security-events: write
+      pull-requests: write
 
-      - name: Build in Docker
-        uses: docker/build-push-action@v7
+  publish:
+    name: Publish release
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          target: dist
-          outputs: type=local,dest=out
-          build-args: PLUGIN_VERSION=${{ steps.version.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          name: mt940-viewer-plugin
+          path: dist
 
-      - name: Check plugin version
-        run: test -f "out/mt940-viewer-${{ steps.version.outputs.version }}.zip"
+      - name: Check artifacts and write checksums
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          test -f "dist/mt940-viewer-$VERSION.zip"
+          test -f dist/mt940-viewer.cdx.json
+          mv dist/mt940-viewer.cdx.json "dist/mt940-viewer-$VERSION.cdx.json"
+          (cd dist && sha256sum ./* > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      # SLSA build provenance and SBOM, verifiable with: gh attestation verify <zip> --repo <owner>/<repo>
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/mt940-viewer-${{ needs.version.outputs.version }}.zip
+
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: dist/mt940-viewer-${{ needs.version.outputs.version }}.zip
+          sbom-path: dist/mt940-viewer-${{ needs.version.outputs.version }}.cdx.json
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh release create "$TAG" "out/mt940-viewer-$VERSION.zip" \
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "MT940 Viewer $VERSION" \
             --generate-notes \
-            --notes "Installation: ZIP herunterladen, dann in der IDE *Settings › Plugins › ⚙ › Install Plugin from Disk…* wählen. Benötigt IntelliJ-Plattform 2025.2 oder neuer."
+            --notes "Installation: ZIP herunterladen, dann in der IDE *Settings › Plugins › ⚙ › Install Plugin from Disk…* wählen. Benötigt IntelliJ-Plattform 2025.2 oder neuer.
+
+          Herkunft prüfen: \`gh attestation verify mt940-viewer-$VERSION.zip --repo $GITHUB_REPOSITORY\`"

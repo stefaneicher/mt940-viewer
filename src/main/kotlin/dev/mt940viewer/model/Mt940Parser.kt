@@ -1,7 +1,6 @@
 package dev.mt940viewer.model
 
 import java.math.BigDecimal
-import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -10,6 +9,9 @@ import java.time.format.DateTimeFormatter
  * and never throws: everything it cannot understand becomes a [Problem] with a document range.
  */
 object Mt940Parser {
+    private const val BLOCK4 = "{4:"
+    private const val MSG_BAD_BALANCE = "Ungültiger Saldo – erwartet: D/C, JJMMTT, Währung, Betrag (z. B. C261130CHF1234,50)"
+    private const val MSG_BAD_LINE61 = "Ungültige Umsatzzeile – Format: 6!n[4!n]2a[1!a]15d1!a3!c16x[//16x]"
     private val TAG = Regex("^:(\\d{2}[A-Z]?):")
     private val BALANCE = Regex("^(C|D)(\\d{6})([A-Z]{3})(\\d{1,15}(?:,\\d{0,2})?)\\s*$")
     private val LINE61 = Regex("^(\\d{6})(\\d{4})?(RC|RD|C|D)([A-Z])?(\\d{1,15},\\d{0,2})([NSF][A-Z0-9]{3})(.*)$")
@@ -21,10 +23,11 @@ object Mt940Parser {
         fun build() = Field(tag, parts.joinToString("\n"), startOffset, valueOffset, endOffset, line, lineOffsets.toList())
     }
 
-    fun parse(text: CharSequence): ParseResult {
-        val groups = mutableListOf<MutableList<Field>>()
-        var group = mutableListOf<Field>()
-        var current: FieldBuilder? = null
+    /** Splits the text into fields and groups them into statements (one group per `:20:` or SWIFT block). */
+    private class FieldCollector {
+        val groups = mutableListOf<List<Field>>()
+        private var group = mutableListOf<Field>()
+        private var current: FieldBuilder? = null
 
         fun closeField() {
             current?.let { group.add(it.build()) }
@@ -37,58 +40,68 @@ object Mt940Parser {
             group = mutableListOf()
         }
 
+        /** Handles one line; [lineStart]..[contentEnd] excludes the line break. */
+        fun line(text: CharSequence, lineStart: Int, contentEnd: Int, lineNo: Int) {
+            val raw = text.subSequence(lineStart, contentEnd).toString()
+            val block4 = raw.indexOf(BLOCK4)
+            val contentStart = when {
+                block4 >= 0 -> {
+                    closeGroup()
+                    lineStart + block4 + BLOCK4.length
+                }
+                raw.startsWith("{") -> {
+                    closeGroup()
+                    return
+                }
+                else -> lineStart
+            }
+            val content = text.subSequence(contentStart, contentEnd).toString()
+            val trimmed = content.trim()
+            if (trimmed == "-" || trimmed.startsWith("-}")) {
+                closeGroup()
+                return
+            }
+            val m = TAG.find(content)
+            if (m != null) {
+                startField(m, content, contentStart, contentEnd, lineNo)
+            } else if (content.isNotEmpty()) {
+                current?.let {
+                    it.parts.add(content)
+                    it.lineOffsets.add(contentStart)
+                    it.endOffset = contentEnd
+                }
+            }
+        }
+
+        private fun startField(m: MatchResult, content: String, contentStart: Int, contentEnd: Int, lineNo: Int) {
+            val tag = m.groupValues[1]
+            if (tag == "20") closeGroup() else closeField()
+            current = FieldBuilder(tag, contentStart, contentStart + m.value.length, lineNo).apply {
+                parts.add(content.substring(m.value.length))
+                lineOffsets.add(valueOffset)
+                endOffset = contentEnd
+            }
+        }
+    }
+
+    fun parse(text: CharSequence): ParseResult {
+        val collector = FieldCollector()
         var lineStart = 0
         var lineNo = 0
         val len = text.length
         while (lineStart <= len) {
             var lineEnd = lineStart
             while (lineEnd < len && text[lineEnd] != '\n') lineEnd++
-            var contentEnd = lineEnd
-            if (contentEnd > lineStart && text[contentEnd - 1] == '\r') contentEnd--
-
-            var contentStart = lineStart
-            val raw = text.subSequence(lineStart, contentEnd).toString()
-            val block4 = raw.indexOf("{4:")
-            var skip = false
-            if (block4 >= 0) {
-                closeGroup()
-                contentStart = lineStart + block4 + 3
-            } else if (raw.startsWith("{")) {
-                closeGroup()
-                skip = true
-            }
-            val content = text.subSequence(contentStart, contentEnd).toString()
-            val trimmed = content.trim()
-
-            if (!skip) {
-                if (trimmed == "-" || trimmed == "-}" || trimmed.startsWith("-}")) {
-                    closeGroup()
-                } else {
-                    val m = TAG.find(content)
-                    if (m != null) {
-                        val tag = m.groupValues[1]
-                        if (tag == "20") closeGroup() else closeField()
-                        val b = FieldBuilder(tag, contentStart, contentStart + m.value.length, lineNo)
-                        b.parts.add(content.substring(m.value.length))
-                        b.lineOffsets.add(b.valueOffset)
-                        b.endOffset = contentEnd
-                        current = b
-                    } else if (current != null && content.isNotEmpty()) {
-                        current!!.parts.add(content)
-                        current!!.lineOffsets.add(contentStart)
-                        current!!.endOffset = contentEnd
-                    }
-                }
-            }
-
+            val contentEnd = if (lineEnd > lineStart && text[lineEnd - 1] == '\r') lineEnd - 1 else lineEnd
+            collector.line(text, lineStart, contentEnd, lineNo)
             if (lineEnd >= len) break
             lineStart = lineEnd + 1
             lineNo++
         }
-        closeGroup()
+        collector.closeGroup()
 
         val problems = mutableListOf<Problem>()
-        val statements = groups.map { buildStatement(it, problems) }
+        val statements = collector.groups.map { buildStatement(it, problems) }
         return ParseResult(statements, problems)
     }
 
@@ -173,7 +186,7 @@ object Mt940Parser {
         val firstLine = f.value.substringBefore('\n')
         val m = BALANCE.find(firstLine)
         if (m == null) {
-            problems.add(Problem(Severity.ERROR, "Ungültiger Saldo – erwartet: D/C, JJMMTT, Währung, Betrag (z. B. C261130CHF1234,50)", f.valueOffset, f.valueOffset + firstLine.length))
+            problems.add(Problem(Severity.ERROR, MSG_BAD_BALANCE, f.valueOffset, f.valueOffset + firstLine.length))
             return null
         }
         val date = parseDate(m.groupValues[2]) ?: run {
@@ -191,7 +204,7 @@ object Mt940Parser {
         val lines = f.value.split('\n')
         val m = LINE61.find(lines[0])
         if (m == null) {
-            problems.add(Problem(Severity.ERROR, "Ungültige Umsatzzeile – Format: 6!n[4!n]2a[1!a]15d1!a3!c16x[//16x]", f.valueOffset, f.valueOffset + lines[0].length))
+            problems.add(Problem(Severity.ERROR, MSG_BAD_LINE61, f.valueOffset, f.valueOffset + lines[0].length))
             return null
         }
         val valueDate = parseDate(m.groupValues[1]) ?: run {
@@ -211,25 +224,19 @@ object Mt940Parser {
 
     val YYMMDD: DateTimeFormatter = DateTimeFormatter.ofPattern("yyMMdd")
 
-    fun parseDate(s: String): LocalDate? = try {
+    fun parseDate(s: String): LocalDate? = runCatching {
         val yy = s.substring(0, 2).toInt()
         LocalDate.of(if (yy >= 80) 1900 + yy else 2000 + yy, s.substring(2, 4).toInt(), s.substring(4, 6).toInt())
-    } catch (e: DateTimeException) {
-        null
-    } catch (e: NumberFormatException) {
-        null
-    }
+    }.getOrNull()
 
-    private fun parseEntryDate(mmdd: String, valueDate: LocalDate): LocalDate? = try {
+    private fun parseEntryDate(mmdd: String, valueDate: LocalDate): LocalDate? = runCatching {
         val month = mmdd.substring(0, 2).toInt()
         val day = mmdd.substring(2, 4).toInt()
         var year = valueDate.year
         if (month == 12 && valueDate.monthValue == 1) year--
         if (month == 1 && valueDate.monthValue == 12) year++
         LocalDate.of(year, month, day)
-    } catch (e: DateTimeException) {
-        null
-    }
+    }.getOrNull()
 
     fun parseAmount(s: String): BigDecimal = BigDecimal(s.replace(',', '.').trimEnd('.').ifEmpty { "0" })
 

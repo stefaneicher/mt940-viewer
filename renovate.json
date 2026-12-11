@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    "helpers:pinGitHubActionDigestsToSemver",
+    "docker:pinDigests"
+  ],
+  "timezone": "Europe/Zurich",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "labels": ["dependencies"],
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null
+  },
+  "packageRules": [
+    {
+      "description": "GitHub Actions: one grouped PR per week",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Build tooling (Gradle plugins, wrapper): grouped",
+      "matchManagers": ["gradle", "gradle-wrapper"],
+      "matchDepTypes": ["plugin"],
+      "groupName": "Gradle build tooling"
+    },
+    {
+      "description": "The targeted IntelliJ Platform version is a product decision, not an automatic update",
+      "matchPackageNames": ["/^com\\.jetbrains\\.intellij\\./", "/^idea:/"],
+      "enabled": false
+    }
+  ]
+}
