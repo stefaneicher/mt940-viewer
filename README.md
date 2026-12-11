@@ -20,8 +20,8 @@ Unterstützt werden Dateien mit und ohne SWIFT-Umschlag (`{1:…}{2:…}{4:` …
 
 ## Installieren
 
-1. `./gradlew buildPlugin`
-2. In der IDE: *Settings › Plugins › ⚙ › Install Plugin from Disk…* und `build/distributions/mt940-viewer-0.1.0.zip` wählen.
+1. ZIP vom [neuesten Release](https://github.com/stefaneicher/mt940-viewer/releases/latest) herunterladen (oder selbst bauen: `./gradlew buildPlugin`).
+2. In der IDE: *Settings › Plugins › ⚙ › Install Plugin from Disk…* und das ZIP wählen.
 
 Benötigt IntelliJ-Plattform 2025.2 oder neuer.
 
@@ -32,6 +32,14 @@ docker build --target dist --output out .
 ```
 
 Legt `out/mt940-viewer-<version>.zip` und die Testberichte in `out/reports/` ab. Der GitHub-Actions-Workflow baut genau so, das ZIP gibt es dort als Artefakt *mt940-viewer-plugin*.
+
+## Release
+
+Ein Tag `vX.Y.Z` startet den Workflow *Release*: Er baut das Plugin in Docker mit dieser Version und veröffentlicht es als GitHub-Release mit dem ZIP.
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
 
 ## Dev Container
 

@@ -15,10 +15,11 @@ COPY gradlew gradle.properties settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
 RUN ./gradlew --console=plain -q printBundledPlugins > /dev/null
 
-# 2) Sources, tests, plugin.
+# 2) Sources, tests, plugin. PLUGIN_VERSION overrides the version (used by releases).
+ARG PLUGIN_VERSION=""
 COPY src ./src
 COPY samples ./samples
-RUN ./gradlew --console=plain test buildPlugin \
+RUN ./gradlew --console=plain ${PLUGIN_VERSION:+-PpluginVersion=$PLUGIN_VERSION} test buildPlugin \
     ; status=$? \
     ; mkdir -p /out/reports \
     && cp build/distributions/*.zip /out/ 2>/dev/null \
