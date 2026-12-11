@@ -1,18 +1,22 @@
 <idea-plugin>
-    <id>dev.mt940viewer</id>
+    <id>io.github.stefaneicher.mt940</id>
     <name>MT940 Viewer</name>
-    <vendor>MT940 Viewer</vendor>
+    <vendor url="https://github.com/stefaneicher/mt940-viewer">Stefan Eicher</vendor>
     <description><![CDATA[
-    <p>Makes SWIFT MT940 bank statements readable in the IDE.</p>
+    <p>Makes SWIFT MT940 bank statements readable in the IDE: open a <code>.sta</code>, <code>.mt940</code> or <code>.940</code>
+    file and see the raw text side by side with a structured statement view.</p>
     <ul>
-      <li>File type for <code>.sta</code>, <code>.mt940</code> and <code>.940</code> files with syntax highlighting of tags, dates, debit/credit marks, amounts, transaction codes and references</li>
-      <li>Split editor: raw text next to a statement view with summary, filterable transaction table, details and a balance chart</li>
-      <li>Selection is synchronised both ways between text and table</li>
-      <li>Balance check (opening balance + transactions = closing balance) with a quick fix</li>
-      <li>Quick documentation that decodes <code>:61:</code>, balances and structured <code>:86:</code> subfields</li>
-      <li>End-of-line inlay hints, structure view and CSV export</li>
+      <li><b>Syntax highlighting</b> of field tags, dates, debit/credit marks, amounts, currencies, transaction codes, references and structured <code>:86:</code> subfields</li>
+      <li><b>Split editor</b>: summary (opening balance, credits, debits, closing balance), a filterable and sortable transaction table with running balance, and transaction details</li>
+      <li><b>Two-way navigation</b> between the table and the raw text</li>
+      <li><b>Balance check</b>: opening balance + transactions must equal the closing balance, with a quick fix</li>
+      <li><b>Quick documentation</b> (Ctrl+Q) that decodes <code>:61:</code> lines, balances and German <code>?20…?33</code> subfields</li>
+      <li><b>Inlay hints</b> with decoded date, signed amount and transaction type; IBAN check digit validation</li>
+      <li><b>Chart</b> of the daily balance and daily credits/debits</li>
+      <li>Structure view and <b>CSV export</b></li>
     </ul>
-    <p>Macht SWIFT-MT940-Kontoauszüge in der IDE lesbar: Syntax-Highlighting, Buchungstabelle, Saldoprüfung, Diagramm und CSV-Export.</p>
+    <p>Works offline: the plugin only reads files you open and makes no network connections.</p>
+    <p><a href="https://github.com/stefaneicher/mt940-viewer">Source code and issue tracker</a></p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>

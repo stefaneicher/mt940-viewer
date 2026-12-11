@@ -11,8 +11,8 @@ plugins {
     id("org.cyclonedx.bom") version "3.6.1"
 }
 
-group = "dev.mt940viewer"
-version = providers.gradleProperty("pluginVersion").getOrElse("0.1.0")
+group = "io.github.stefaneicher.mt940"
+version = providers.gradleProperty("pluginVersion").getOrElse("0.2.0")
 
 repositories {
     intellijPlatform {
@@ -39,6 +39,13 @@ intellijPlatform {
     buildSearchableOptions = false
     instrumentCode = false
     pluginConfiguration {
+        // "What's New" in the Marketplace: the newest section of CHANGELOG.md as HTML.
+        changeNotes = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText.map { changelog ->
+            val section = changelog.split(Regex("(?m)^## ")).drop(1).firstOrNull().orEmpty()
+            section.lines().drop(1).filter { it.startsWith("- ") }
+                .map { it.removePrefix("- ").trim().replace("&", "&amp;").replace("<", "&lt;") }
+                .joinToString("", "<ul>", "</ul>") { "<li>$it</li>" }
+        }
         ideaVersion {
             sinceBuild = "252"
             untilBuild = provider { null }
@@ -111,3 +118,4 @@ tasks.cyclonedxDirectBom {
     jsonOutput = file("build/reports/sbom/mt940-viewer.cdx.json")
     xmlOutput.unsetConvention()
 }
+

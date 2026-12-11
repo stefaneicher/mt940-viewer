@@ -106,3 +106,22 @@ jobs:
             --notes "Installation: ZIP herunterladen, dann in der IDE *Settings › Plugins › ⚙ › Install Plugin from Disk…* wählen. Benötigt IntelliJ-Plattform 2025.2 oder neuer.
 
           Herkunft prüfen: \`gh attestation verify mt940-viewer-$VERSION.zip --repo $GITHUB_REPOSITORY\`"
+
+      # Uploads the same attested ZIP to the JetBrains Marketplace. Needs the secret
+      # JETBRAINS_MARKETPLACE_TOKEN in the "release" environment; without it the step is skipped.
+      # The very first version of a plugin must be uploaded by hand on plugins.jetbrains.com.
+      - name: Publish to JetBrains Marketplace
+        env:
+          MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if [ -z "$MARKETPLACE_TOKEN" ]; then
+            echo "::notice::JETBRAINS_MARKETPLACE_TOKEN is not set, skipping the Marketplace upload"
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $MARKETPLACE_TOKEN" \
+            --form xmlId=io.github.stefaneicher.mt940 \
+            --form "file=@dist/mt940-viewer-$VERSION.zip" \
+            https://plugins.jetbrains.com/plugin/uploadPlugin
+          echo "### Uploaded $VERSION to the JetBrains Marketplace (in review)" >> "$GITHUB_STEP_SUMMARY"

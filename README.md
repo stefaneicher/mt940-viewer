@@ -70,6 +70,14 @@ Ein Tag `vX.Y.Z` oder ein manueller Start auf `main` (*Actions › Release › R
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
+## JetBrains Marketplace
+
+Plugin-ID `io.github.stefaneicher.mt940`. Ist das Secret `JETBRAINS_MARKETPLACE_TOKEN` im Environment `release` hinterlegt, lädt der Release-Workflow jede neue Version automatisch in den Marketplace (danach prüft JetBrains sie). Was neu ist, steht in [CHANGELOG.md](CHANGELOG.md); der oberste Abschnitt erscheint im Marketplace als „What's New“.
+
+## Lizenz
+
+[Apache 2.0](LICENSE)
+
 ## Dev Container
 
 `.devcontainer/` enthält ein Setup für JetBrains Gateway, VS Code und GitHub Codespaces (JDK 21, Gradle-Cache als Volume). Details in [`.devcontainer/README.md`](.devcontainer/README.md).
