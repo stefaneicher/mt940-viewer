@@ -12,7 +12,7 @@ plugins {
 }
 
 group = "io.github.stefaneicher.mt940"
-version = providers.gradleProperty("pluginVersion").getOrElse("0.2.0")
+version = providers.gradleProperty("pluginVersion").getOrElse("0.2.1")
 
 repositories {
     intellijPlatform {
@@ -38,6 +38,13 @@ kotlin {
 intellijPlatform {
     buildSearchableOptions = false
     instrumentCode = false
+    // Plugin signing (Marketplace ZIP signer). The values come from the environment,
+    // only the release job sets them: see SECURITY.md.
+    signing {
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
     pluginConfiguration {
         // "What's New" in the Marketplace: the newest section of CHANGELOG.md as HTML.
         changeNotes = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText.map { changelog ->
@@ -119,3 +126,14 @@ tasks.cyclonedxDirectBom {
     xmlOutput.unsetConvention()
 }
 
+
+// The release job signs the ZIP that CI built and tested: ./gradlew signPlugin -PsignInput=<zip>.
+// Without the property, signPlugin signs this project's own buildPlugin output.
+tasks.signPlugin {
+    archiveFile = layout.file(providers.gradleProperty("signInput").map { File(it).absoluteFile })
+        .orElse(tasks.buildPlugin.flatMap { it.archiveFile })
+}
+
+tasks.verifyPluginSignature {
+    inputArchiveFile = tasks.signPlugin.flatMap { it.signedArchiveFile }
+}

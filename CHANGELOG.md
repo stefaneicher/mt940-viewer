@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The plugin ZIP is now signed.
+
 ## 0.2.0
 
 - First Marketplace release.

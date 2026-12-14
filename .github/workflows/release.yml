@@ -72,6 +72,48 @@ jobs:
           name: mt940-viewer-plugin
           path: dist
 
+      # Plugin signing. Needs the secrets CERTIFICATE_CHAIN, PRIVATE_KEY and PRIVATE_KEY_PASSWORD
+      # in the "release" environment; without them the release stays unsigned.
+      - name: Check for signing secrets
+        id: signing
+        env:
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+        run: |
+          if [ -n "$CERTIFICATE_CHAIN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::CERTIFICATE_CHAIN is not set, the plugin ZIP is released unsigned"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          path: src
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Signs exactly the ZIP that CI built and tested, then checks the signature against the
+      # certificate. No Gradle caches here, so nothing from other runs ends up in a release.
+      - name: Sign plugin
+        if: steps.signing.outputs.enabled == 'true'
+        working-directory: src
+        env:
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ZIP="$GITHUB_WORKSPACE/dist/mt940-viewer-$VERSION.zip"
+          ./gradlew --no-daemon --no-build-cache --no-configuration-cache \
+            "-PpluginVersion=$VERSION" "-PsignInput=$ZIP" signPlugin verifyPluginSignature
+          mv "$GITHUB_WORKSPACE/dist/mt940-viewer-$VERSION-signed.zip" "$ZIP"
+          echo "### Plugin ZIP signed and signature verified" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check artifacts and write checksums
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -117,6 +159,13 @@ jobs:
         run: |
           if [ -z "$MARKETPLACE_TOKEN" ]; then
             echo "::notice::JETBRAINS_MARKETPLACE_TOKEN is not set, skipping the Marketplace upload"
+            exit 0
+          fi
+          # The first version of a plugin can only be uploaded by hand on plugins.jetbrains.com.
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            https://plugins.jetbrains.com/api/plugins/intellij/io.github.stefaneicher.mt940)
+          if [ "$status" = "404" ]; then
+            echo "::warning::io.github.stefaneicher.mt940 is not on the Marketplace yet (or still in its first review): upload the first version by hand, later releases are uploaded here"
             exit 0
           fi
           curl --fail-with-body --silent --show-error \

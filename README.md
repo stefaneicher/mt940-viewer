@@ -74,6 +74,20 @@ git tag v0.2.0 && git push origin v0.2.0
 
 Plugin-ID `io.github.stefaneicher.mt940`. Ist das Secret `JETBRAINS_MARKETPLACE_TOKEN` im Environment `release` hinterlegt, lädt der Release-Workflow jede neue Version automatisch in den Marketplace (danach prüft JetBrains sie). Was neu ist, steht in [CHANGELOG.md](CHANGELOG.md); der oberste Abschnitt erscheint im Marketplace als „What's New“.
 
+Die erste Version muss einmal von Hand auf plugins.jetbrains.com hochgeladen werden; bis dahin überspringt der Workflow den Upload mit einer Warnung.
+
+### Signierung
+
+Der Release-Job signiert die getestete ZIP und prüft die Signatur, sobald diese Secrets im Environment `release` liegen: `CERTIFICATE_CHAIN`, `PRIVATE_KEY`, `PRIVATE_KEY_PASSWORD`. Schlüssel lokal erzeugen und eintragen:
+
+```bash
+openssl genpkey -aes-256-cbc -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out private.pem
+openssl req -key private.pem -new -x509 -days 3650 -subj "/CN=MT940 Viewer" -out chain.crt
+gh secret set CERTIFICATE_CHAIN --env release < chain.crt
+gh secret set PRIVATE_KEY --env release < private.pem
+gh secret set PRIVATE_KEY_PASSWORD --env release
+```
+
 ## Lizenz
 
 [Apache 2.0](LICENSE)

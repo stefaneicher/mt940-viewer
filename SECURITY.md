@@ -19,6 +19,7 @@ Only the latest release receives fixes.
   ```bash
   gh attestation verify mt940-viewer-<version>.zip --repo stefaneicher/mt940-viewer
   ```
+- Release ZIPs are signed with the JetBrains Marketplace ZIP signer; the release job checks the signature before publishing. The JetBrains Marketplace and the IDE verify it on install.
 - All GitHub Actions are pinned to commit SHAs; Renovate updates them after a 3-day waiting period.
 
 The plugin itself only reads files that are open in the IDE. It makes no network connections and collects no data.
