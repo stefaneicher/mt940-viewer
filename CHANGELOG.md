@@ -2,6 +2,7 @@
 
 ## 0.2.1
 
+- Clearer Marketplace description with screenshots.
 - The plugin ZIP is now signed.
 
 ## 0.2.0

@@ -3,20 +3,49 @@
     <name>MT940 Viewer</name>
     <vendor url="https://github.com/stefaneicher/mt940-viewer">Stefan Eicher</vendor>
     <description><![CDATA[
-    <p>Makes SWIFT MT940 bank statements readable in the IDE: open a <code>.sta</code>, <code>.mt940</code> or <code>.940</code>
-    file and see the raw text side by side with a structured statement view.</p>
+    <p><b>Read SWIFT MT940 bank statements like a spreadsheet, right next to the raw text.</b></p>
+    <p>Open a <code>.sta</code>, <code>.mt940</code> or <code>.940</code> file and the editor splits in two:
+    the raw statement on the left, balances, a transaction table and a chart on the right.
+    Made for developers and finance teams who debug bank interfaces, ERP imports or payment reconciliation.</p>
+
+    <p><img src="https://raw.githubusercontent.com/stefaneicher/mt940-viewer/main/docs/screenshots/table.png" alt="Raw MT940 text next to the statement view with summary, transaction table and details" width="800"></p>
+
+    <h3>See what is in the file</h3>
     <ul>
-      <li><b>Syntax highlighting</b> of field tags, dates, debit/credit marks, amounts, currencies, transaction codes, references and structured <code>:86:</code> subfields</li>
-      <li><b>Split editor</b>: summary (opening balance, credits, debits, closing balance), a filterable and sortable transaction table with running balance, and transaction details</li>
-      <li><b>Two-way navigation</b> between the table and the raw text</li>
-      <li><b>Balance check</b>: opening balance + transactions must equal the closing balance, with a quick fix</li>
-      <li><b>Quick documentation</b> (Ctrl+Q) that decodes <code>:61:</code> lines, balances and German <code>?20…?33</code> subfields</li>
-      <li><b>Inlay hints</b> with decoded date, signed amount and transaction type; IBAN check digit validation</li>
-      <li><b>Chart</b> of the daily balance and daily credits/debits</li>
-      <li>Structure view and <b>CSV export</b></li>
+      <li><b>Statement view</b>: opening balance, credits, debits and closing balance at a glance</li>
+      <li><b>Transaction table</b> with counterparty, purpose, transaction code, amount and running balance; sort, filter by text and show only credits or debits</li>
+      <li><b>Two-way navigation</b>: click a row to jump to its <code>:61:</code>/<code>:86:</code> lines, move the caret to select the row</li>
+      <li><b>Chart</b> of the daily balance and of credits and debits per day</li>
+      <li><b>CSV export</b> of the transactions</li>
     </ul>
-    <p>Works offline: the plugin only reads files you open and makes no network connections.</p>
-    <p><a href="https://github.com/stefaneicher/mt940-viewer">Source code and issue tracker</a></p>
+
+    <h3>Understand every field</h3>
+    <ul>
+      <li><b>Syntax highlighting</b> of tags, dates, debit/credit marks, amounts, currencies, transaction codes, references and <code>:86:</code> subfields</li>
+      <li><b>Inlay hints</b> at the end of each line: decoded date, signed amount and transaction type</li>
+      <li><b>Quick documentation</b> (Ctrl+Q / F1) explains a field part by part, including the structured German <code>?20…?33</code> subfields</li>
+      <li><b>Structure view</b> of statements and transactions</li>
+    </ul>
+
+    <p><img src="https://raw.githubusercontent.com/stefaneicher/mt940-viewer/main/docs/screenshots/doc.png" alt="Quick documentation decoding a :61: transaction line" width="800"></p>
+
+    <h3>Catch errors early</h3>
+    <ul>
+      <li><b>Balance check</b>: opening balance plus all transactions must equal the closing balance; a quick fix (Alt+Enter) corrects the closing balance</li>
+      <li><b>IBAN check digits</b> of the account in <code>:25:</code> are validated and shown as a hint</li>
+      <li>Malformed <code>:61:</code> lines, balances and dates are marked in the editor</li>
+    </ul>
+
+    <p><img src="https://raw.githubusercontent.com/stefaneicher/mt940-viewer/main/docs/screenshots/error.png" alt="Balance error with a quick fix" width="800"></p>
+
+    <h3>Good to know</h3>
+    <ul>
+      <li>Handles the SWIFT envelope <code>{1:…}{2:…}{4:</code>, several statements per file and both LF and CRLF line endings</li>
+      <li>The user interface (statement view, hints and messages) is currently in German</li>
+      <li>Works offline: the plugin only reads the files you open and makes no network connections</li>
+    </ul>
+    <p><a href="https://github.com/stefaneicher/mt940-viewer">Source code</a> ·
+    <a href="https://github.com/stefaneicher/mt940-viewer/issues">Report a problem</a></p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
